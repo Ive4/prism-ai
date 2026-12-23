@@ -1,0 +1,440 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "prism-ai Protocol v1",
+    "version": "1.0.0",
+    "description": "Local loopback control-plane API (127.0.0.1:<ephemeral>) for Ollama lifecycle management, multi-source GGUF discovery & streaming pulls, hardware memory assessment, and quick benchmarks."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}",
+      "variables": {
+        "port": {
+          "default": "0"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "SystemHello": {
+        "type": "object",
+        "required": ["protocol_version", "core_version", "pid", "os", "arch", "capabilities"],
+        "properties": {
+          "protocol_version": { "type": "string" },
+          "core_version": { "type": "string" },
+          "pid": { "type": "integer" },
+          "os": { "type": "string" },
+          "arch": { "type": "string" },
+          "capabilities": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "HardwareInfo": {
+        "type": "object",
+        "required": ["total_memory_bytes", "safe_memory_budget_bytes", "available_disk_bytes", "is_apple_silicon", "memory_label"],
+        "properties": {
+          "total_memory_bytes": { "type": "integer" },
+          "safe_memory_budget_bytes": { "type": "integer" },
+          "available_disk_bytes": { "type": "integer" },
+          "is_apple_silicon": { "type": "boolean" },
+          "memory_label": { "type": "string" }
+        }
+      },
+      "RuntimeStatus": {
+        "type": "object",
+        "required": ["host_url", "ownership", "has_desktop_conflict", "systemd_managed", "lm_studio_detected"],
+        "properties": {
+          "cli_path": { "type": ["string", "null"] },
+          "host_url": { "type": "string" },
+          "ownership": { "type": "string", "enum": ["not_installed", "stopped", "starting", "managed", "attached", "error"] },
+          "pid": { "type": ["integer", "null"] },
+          "version": { "type": ["string", "null"] },
+          "has_desktop_conflict": { "type": "boolean" },
+          "systemd_managed": { "type": "boolean" },
+          "lm_studio_detected": { "type": "boolean" },
+          "error_message": { "type": ["string", "null"] }
+        }
+      },
+      "RuntimeConfig": {
+        "type": "object",
+        "properties": {
+          "ollama_path": { "type": ["string", "null"] },
+          "host_url": { "type": "string" },
+          "keep_alive": { "type": "string" },
+          "models_dir": { "type": ["string", "null"] },
+          "http_proxy": { "type": ["string", "null"] },
+          "hf_mirror_url": { "type": ["string", "null"] },
+          "auto_start": { "type": "boolean" },
+          "stop_on_exit": { "type": "boolean" },
+          "max_concurrent_downloads": { "type": "integer" },
+          "aria2_enabled": { "type": "boolean" },
+          "aria2_path": { "type": ["string", "null"] },
+          "aria2_max_connections": { "type": "integer" },
+          "aria2_max_concurrent": { "type": "integer" },
+          "aria2_speed_limit": { "type": ["string", "null"] }
+        }
+      },
+      "Aria2AttachRequest": {
+        "type": "object",
+        "required": ["rpc_url", "secret"],
+        "properties": {
+          "rpc_url": { "type": "string" },
+          "secret": { "type": "string" },
+          "owner": { "type": ["string", "null"] },
+          "pid": { "type": ["integer", "null"] }
+        }
+      },
+      "Aria2Status": {
+        "type": "object",
+        "properties": {
+          "ownership": { "type": "string", "enum": ["attached_host", "self_managed", "fallback_reqwest", "unavailable"] },
+          "rpc_url": { "type": ["string", "null"] },
+          "owner": { "type": ["string", "null"] },
+          "pid": { "type": ["integer", "null"] },
+          "version": { "type": ["string", "null"] },
+          "binary_path": { "type": ["string", "null"] },
+          "active_count": { "type": "integer" },
+          "waiting_count": { "type": "integer" },
+          "stopped_count": { "type": "integer" },
+          "download_speed_bytes": { "type": "integer" },
+          "proxy_mode": { "type": "string", "enum": ["direct", "http_proxy", "socks5_only"] },
+          "message": { "type": ["string", "null"] }
+        }
+      },
+      "DownloadFileSpec": {
+        "type": "object",
+        "required": ["path", "download_url", "size_bytes"],
+        "properties": {
+          "path": { "type": "string" },
+          "download_url": { "type": "string" },
+          "fallback_url": { "type": ["string", "null"] },
+          "size_bytes": { "type": "integer" },
+          "sha256": { "type": ["string", "null"] },
+          "is_companion": { "type": "boolean" }
+        }
+      },
+      "InstalledModel": {
+        "type": "object",
+        "required": ["id", "name", "source", "size_bytes", "capabilities"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "source": { "type": "string", "enum": ["ollama", "huggingface", "modelscope", "local"] },
+          "size_bytes": { "type": "integer" },
+          "parameter_size": { "type": ["string", "null"] },
+          "quantization": { "type": ["string", "null"] },
+          "family": { "type": ["string", "null"] },
+          "context_length": { "type": ["integer", "null"] },
+          "capabilities": { "type": "array", "items": { "type": "string" } },
+          "modified_at": { "type": ["string", "null"] },
+          "offline_read_only": { "type": "boolean" }
+        }
+      },
+      "RunningModelState": {
+        "type": "object",
+        "required": ["name", "size_bytes", "size_vram_bytes"],
+        "properties": {
+          "name": { "type": "string" },
+          "size_bytes": { "type": "integer" },
+          "size_vram_bytes": { "type": "integer" },
+          "context_length": { "type": ["integer", "null"] },
+          "expires_at": { "type": ["string", "null"] }
+        }
+      },
+      "MemoryFitAssessment": {
+        "type": "object",
+        "required": ["level", "estimated_peak_bytes", "budget_bytes", "ratio"],
+        "properties": {
+          "level": { "type": "string", "enum": ["recommended", "tight", "not_recommended"] },
+          "estimated_peak_bytes": { "type": "integer" },
+          "budget_bytes": { "type": "integer" },
+          "ratio": { "type": "number" }
+        }
+      },
+      "QuantizationVariant": {
+        "type": "object",
+        "required": ["quant_label", "pull_ref", "download_urls", "size_bytes", "is_sharded", "shard_count", "memory_fit"],
+        "properties": {
+          "quant_label": { "type": "string" },
+          "pull_ref": { "type": "string" },
+          "download_urls": { "type": "array", "items": { "type": "string" } },
+          "size_bytes": { "type": "integer" },
+          "is_sharded": { "type": "boolean" },
+          "shard_count": { "type": "integer" },
+          "files": { "type": "array", "items": { "$ref": "#/components/schemas/DownloadFileSpec" } },
+          "companion_files": { "type": "array", "items": { "$ref": "#/components/schemas/DownloadFileSpec" } },
+          "memory_fit": { "$ref": "#/components/schemas/MemoryFitAssessment" }
+        }
+      },
+      "RemoteModelCandidate": {
+        "type": "object",
+        "required": ["source", "repo_id", "title", "author", "summary", "downloads", "tags", "variants"],
+        "properties": {
+          "source": { "type": "string" },
+          "repo_id": { "type": "string" },
+          "title": { "type": "string" },
+          "author": { "type": "string" },
+          "summary": { "type": "string" },
+          "downloads": { "type": "integer" },
+          "updated_at": { "type": ["string", "null"] },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "variants": { "type": "array", "items": { "$ref": "#/components/schemas/QuantizationVariant" } }
+        }
+      },
+      "ModelDownloadJob": {
+        "type": "object",
+        "required": ["id", "pull_ref", "source", "mode", "state", "completed_bytes", "total_bytes"],
+        "properties": {
+          "id": { "type": "string" },
+          "pull_ref": { "type": "string" },
+          "source": { "type": "string" },
+          "mode": { "type": "string", "enum": ["ollama_native", "mirror_direct_import"] },
+          "state": { "type": "string", "enum": ["queued", "pulling", "verifying", "importing", "paused", "completed", "cancelled", "failed"] },
+          "status_text": { "type": ["string", "null"] },
+          "completed_bytes": { "type": "integer" },
+          "total_bytes": { "type": "integer" },
+          "bytes_per_sec": { "type": "number" },
+          "eta_seconds": { "type": ["integer", "null"] },
+          "error_message": { "type": ["string", "null"] },
+          "engine": { "type": ["string", "null"] },
+          "connections": { "type": ["integer", "null"] },
+          "resumable": { "type": ["boolean", "null"] },
+          "error_code": { "type": ["string", "null"] },
+          "aria2_gid": { "type": ["string", "null"] },
+          "bitfield": { "type": ["string", "null"] },
+          "num_pieces": { "type": ["integer", "null"] },
+          "file_count": { "type": ["integer", "null"] },
+          "current_file_index": { "type": ["integer", "null"] }
+        }
+      },
+      "QuickTestRequest": {
+        "type": "object",
+        "required": ["model_name", "prompt"],
+        "properties": {
+          "model_name": { "type": "string" },
+          "system_prompt": { "type": ["string", "null"] },
+          "prompt": { "type": "string" },
+          "prompt_preset": { "type": ["string", "null"] },
+          "num_ctx": { "type": "integer", "default": 4096 },
+          "thinking_enabled": { "type": "boolean", "default": false },
+          "unload_after": { "type": "boolean", "default": false }
+        }
+      },
+      "BenchmarkResult": {
+        "type": "object",
+        "required": ["model_name", "num_ctx", "thinking_enabled", "output_preview", "ttft_ms", "decode_tokens_per_sec", "total_ms", "prompt_tokens", "output_tokens", "was_cold_load"],
+        "properties": {
+          "model_name": { "type": "string" },
+          "prompt_preset": { "type": ["string", "null"] },
+          "num_ctx": { "type": "integer" },
+          "thinking_enabled": { "type": "boolean" },
+          "output_preview": { "type": "string" },
+          "ttft_ms": { "type": "number" },
+          "decode_tokens_per_sec": { "type": "number" },
+          "total_ms": { "type": "number" },
+          "prompt_tokens": { "type": "integer" },
+          "output_tokens": { "type": "integer" },
+          "load_duration_ms": { "type": "number" },
+          "was_cold_load": { "type": "boolean" },
+          "vram_after_bytes": { "type": ["integer", "null"] }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/v1/system/hello": { "get": { "summary": "Protocol version and capabilities" } },
+    "/v1/system/hardware": { "get": { "summary": "Host memory, safe budget, and disk space" } },
+    "/v1/system/shutdown": { "post": { "summary": "Gracefully stop daemon and optionally managed Ollama" } },
+    "/v1/system/logs": { "get": { "summary": "Recent redacted daemon and Ollama logs" } },
+    "/v1/runtime/status": { "get": { "summary": "Current Ollama/LM Studio runtime status" } },
+    "/v1/runtime/detect": { "post": { "summary": "Re-run CLI and endpoint detection" } },
+    "/v1/runtime/start": { "post": { "summary": "Start managed ollama serve (or attach if running)" } },
+    "/v1/runtime/stop": { "post": { "summary": "Stop managed ollama serve (no-op/error if attached)" } },
+    "/v1/runtime/config": {
+      "get": { "summary": "Get runtime configuration" },
+      "patch": { "summary": "Patch and persist runtime configuration" }
+    },
+    "/v1/runtime/aria2/attach": {
+      "post": { "summary": "Attach host-managed loopback aria2c RPC (pure memory, never written to config.toml)" },
+      "delete": { "summary": "Detach host-managed aria2c RPC" }
+    },
+    "/v1/runtime/aria2/status": { "get": { "summary": "Inspect aria2 RPC ownership, version, proxy mode, and active counts" } },
+    "/v1/models/installed": { "get": { "summary": "List installed models (or offline manifests when stopped)" } },
+    "/v1/models/running": { "get": { "summary": "List models currently loaded in memory" } },
+    "/v1/models/show": { "post": { "summary": "Show model metadata and Modelfile" } },
+    "/v1/models/unload": { "post": { "summary": "Unload one or all models (keep_alive: 0)" } },
+    "/v1/models/{name}": { "delete": { "summary": "Delete an installed model" } },
+    "/v1/models/search": { "get": { "summary": "Search Ollama curated, Hugging Face, or ModelScope" } },
+    "/v1/models/variants": { "get": { "summary": "Inspect GGUF quantization variants for a repo" } },
+    "/v1/models/jobs": { "get": { "summary": "List download jobs" } },
+    "/v1/models/pull": { "post": { "summary": "Queue a streaming model pull with disk preflight" } },
+    "/v1/models/jobs/{id}/resume": { "post": { "summary": "Resume a paused or failed model download job" } },
+    "/v1/models/jobs/{id}": { "delete": { "summary": "Cancel or pause a download job" } },
+    "/v1/models/quick-test": { "post": { "summary": "Run single-turn quick benchmark" } },
+    "/v1/models/quick-test/stream": { "post": { "summary": "Stream quick benchmark deltas via SSE" } },
+    "/v1/models/hub/scan": { "post": { "summary": "Scan all local model directories and update central hub cache" } },
+    "/v1/models/hub/assets": { "get": { "summary": "List managed central hub model assets with category/source/query filters" } },
+    "/v1/models/hub/assets/{id}": {
+      "get": { "summary": "Get asset detail, runtime sharing matrix, on-demand SHA-256, and safe delete preview" },
+      "delete": { "summary": "5-step safe delete (confirm_token, active gate, readonly guard, nlink honest hint, Trash/Ollama API)" }
+    },
+    "/v1/models/hub/assets/{id}/toggle": { "post": { "summary": "Enable or disable asset sharing without deleting weight files" } },
+    "/v1/models/hub/assets/{id}/matrix": { "get": { "summary": "Get format compatibility and sharing status across runtimes" } },
+    "/v1/models/hub/assets/{id}/share": { "post": { "summary": "Zero-copy share asset to compatible runtime (400 ERR_FORMAT_INCOMPATIBLE, 403 ERR_TARGET_READONLY, 409 ERR_CROSS_VOLUME_COPY)" } },
+    "/v1/models/hub/assets/{id}/unshare": { "post": { "summary": "Remove managed tool share without deleting canonical weight source" } },
+    "/v1/models/hub/unmanaged": { "get": { "summary": "List unmanaged discovered models across OpenBot, HF, ModelScope, ComfyUI, LM Studio, Magpie, etc." } },
+    "/v1/models/hub/adopt": { "post": { "summary": "Adopt single or batch unmanaged models (readonly_ref, clone_zero_copy, move_and_link)" } },
+    "/v1/models/hub/ignore": { "post": { "summary": "Ignore an unmanaged model path from discovery" } },
+    "/v1/models/hub/health": { "get": { "summary": "Storage health audit: duplicate weight groups, orphan partials (24h window), broken links, offline volumes" } },
+    "/v1/models/hub/dedupe/preview": { "post": { "summary": "Generate read-only SHA-256 deduplication preview plan" } },
+    "/v1/models/hub/dedupe/apply": { "post": { "summary": "Re-verify SHA-256 and atomically replace duplicate copies via TrashMover" } },
+    "/v1/models/hub/cleanup-partials": { "post": { "summary": "Move stale non-active orphan partials to Trash" } },
+    "/v1/models/hub/settings": {
+      "get": { "summary": "Get central hub root path, custom scan dirs, default zero-copy mode, and offline volume policy" },
+      "patch": { "summary": "Update Model Hub settings" }
+    },
+    "/v1/models/hub/migrate/preview": { "post": { "summary": "Preview migrating central hub directory to another folder or external SSD" } },
+    "/v1/models/hub/migrate/apply": { "post": { "summary": "Copy, verify full SHA-256, switch hub pointer, and trash old root" } },
+    "/v1/skills": { "get": { "summary": "List central SSOT skills with frontmatter, SHA-256, and static risk findings" } },
+    "/v1/skills/{id}": { "get": { "summary": "Get full SKILL.md preview and file listing for a managed skill" } },
+    "/v1/skills/matrix": { "get": { "summary": "Skill x Agent deployment matrix (incl. OpenBot read-only metadata and Magpie read-only library)" } },
+    "/v1/skills/conflicts": { "get": { "summary": "List conflicts, drifted copies, and broken links with unified SKILL.md diff" } },
+    "/v1/skills/adopt": { "post": { "summary": "Adopt an unmanaged skill into the central SSOT library (with optional relink and backup)" } },
+    "/v1/skills/adopt-batch": { "post": { "summary": "Batch adopt unmanaged skills (read-only Magpie/Claude plugins never mutated; strips .git)" } },
+    "/v1/skills/resolve-batch": { "post": { "summary": "Batch resolve conflicts, drifted copies, or broken links" } },
+    "/v1/skills/pause-batch": { "post": { "summary": "Batch pause or resume skills on this machine" } },
+    "/v1/skills/discover": { "get": { "summary": "Browse skills.sh all-time/trending rankings or fuzzy search with Chinese keyword expansion" } },
+    "/v1/skills/install-remote": { "post": { "summary": "Install a single skill subdirectory from GitHub Trees/raw (zero .git) or well-known URL" } },
+    "/v1/skills/check-updates": { "post": { "summary": "Check upstream GitHub commits for installed skills (handles 403/429 rate limits)" } },
+    "/v1/skills/update-all": { "post": { "summary": "Upgrade all skills with available updates, skipping local edits unless forced" } },
+    "/v1/skills/{id}/versions": { "get": { "summary": "Fetch latest 15 upstream commits on demand with zero local disk history" } },
+    "/v1/skills/{id}/switch-version": { "post": { "summary": "Switch skill to target commit ref (returns 409 local_edits_present if unconfirmed)" } },
+    "/v1/skills/deploy": { "post": { "summary": "Deploy skills to selected agents (OpenBot individual agents dual-deploy to .agents and .claude)" } },
+    "/v1/skills/undeploy": { "post": { "summary": "Remove PrismAI-managed skill deployments (never deletes native unmanaged skills)" } },
+    "/v1/skills/sync": { "post": { "summary": "Repair broken links, refresh drifted copies, or switch agent deploy mode" } },
+    "/v1/skills/pause": { "post": { "summary": "Toggle paused_here / local_only state for a skill" } },
+    "/v1/skills/resolve": { "post": { "summary": "Resolve conflict with use_library, keep_own, or promote_to_library" } },
+    "/v1/skills/create": { "post": { "summary": "Create a new skill in the central SSOT library" } },
+    "/v1/skills/import": { "post": { "summary": "Import a skill from local folder or GitHub owner/repo URL" } },
+    "/v1/skills/presets": {
+      "get": { "summary": "List saved skill presets" },
+      "post": { "summary": "Create or update a skill preset" }
+    },
+    "/v1/skills/presets/{id}": { "delete": { "summary": "Delete a skill preset" } },
+    "/v1/skills/projects": { "post": { "summary": "Register a project skill target directory (defaults to copy mode)" } },
+    "/v1/skills/projects/{id}": { "delete": { "summary": "Remove a registered project directory" } },
+    "/v1/mcp/servers": {
+      "get": { "summary": "List unified MCP registry servers enriched with read-only OpenBot sync status" },
+      "post": { "summary": "Create an MCP server definition (sensitive values stored in system SecretStore)" }
+    },
+    "/v1/mcp/servers/{id}": {
+      "patch": { "summary": "Update an MCP server definition" },
+      "delete": { "summary": "Delete an MCP server definition and its stored secrets" }
+    },
+    "/v1/mcp/servers/{id}/openbot-export": { "get": { "summary": "Export sanitized JSON snippet and prompt for openbot.save_mcp_server" } },
+    "/v1/mcp/discovered": { "get": { "summary": "Read-only scan across 8 tools (incl. OpenBot DB & Magpie library) exposing only key names" } },
+    "/v1/mcp/import-batch": { "post": { "summary": "Batch import discovered MCP servers with smart cross-tool merge and Keychain secret migration" } },
+    "/v1/mcp/toggle-batch": { "post": { "summary": "Batch enable or disable unified MCP servers" } },
+    "/v1/mcp/probe-all": { "post": { "summary": "Probe all enabled MCP servers with bounded concurrency (max 4)" } },
+    "/v1/mcp/secrets": { "post": { "summary": "Store a secret value in system SecretStore and save placeholder reference" } },
+    "/v1/mcp/secrets/{server_id}/{key}": { "delete": { "summary": "Delete a stored secret key" } },
+    "/v1/mcp/migrate-plaintext": { "post": { "summary": "Migrate plaintext secrets from a tool config into system SecretStore" } },
+    "/v1/mcp/probe": { "post": { "summary": "Run isolated short-lived stdio/http/sse MCP health probe and tools/list" } },
+    "/v1/mcp/sync/preview": { "post": { "summary": "Generate redacted unified diff preview (Codex uses lossless toml_edit)" } },
+    "/v1/mcp/sync/apply": { "post": { "summary": "Backup, syntax-validate .tmp (0600), and atomically rename target MCP configs" } },
+    "/v1/mcp/backups": { "get": { "summary": "List timestamped MCP config backup snapshots" } },
+    "/v1/mcp/rollback": { "post": { "summary": "Safely rollback a target config from a backup snapshot" } },
+    "/v1/memory/core-blocks": {
+      "get": { "summary": "List Tier 0 Core Blocks and 8,192 B budget status" },
+      "post": { "summary": "Create a custom Tier 0 Core Block (400 ERR_CORE_BUDGET_EXCEEDED, 422 ERR_PRIVATE_KEY_BLOCKED)" }
+    },
+    "/v1/memory/core-blocks/{id}": {
+      "patch": { "summary": "Update Tier 0 Core Block content, user_locked, priority, or privacy_tag" },
+      "delete": { "summary": "Soft-delete Core Block or promote to Tier 1 Vault" }
+    },
+    "/v1/memory/entries": {
+      "get": { "summary": "Search Tier 1 bi-temporal Memory Vault (FTS5 trigram + <3 char LIKE fallback, as_of snapshot)" },
+      "post": { "summary": "Create Tier 1 memory (DLP PEM hard-block 422; injection heuristics route to Staging Inbox)" }
+    },
+    "/v1/memory/entries/{id}/supersede": { "post": { "summary": "Create a new superseding version preserving evolution chain" } },
+    "/v1/memory/entries/{id}": {
+      "get": { "summary": "Fetch memory detail, 1-hop links, evolution chain, and conflicts" },
+      "patch": { "summary": "Update pin, privacy_tag (local_only), tags, why, or text" },
+      "delete": { "summary": "Soft-delete memory (90-day tombstone)" }
+    },
+    "/v1/memory/conflicts": { "get": { "summary": "List concurrent edit conflict copy pairs" } },
+    "/v1/memory/conflicts/{id}/resolve": { "post": { "summary": "Resolve conflict (keep_local, accept_remote, merge_as_supersede)" } },
+    "/v1/memory/links": {
+      "post": { "summary": "Create 1-hop memory_links edge" },
+      "delete": { "summary": "Soft-delete memory_links edge" }
+    },
+    "/v1/memory/staging": {
+      "get": { "summary": "List pending Staging Inbox proposals with zero-plaintext risk flags" },
+      "post": { "summary": "Submit a proposal into Staging Inbox" }
+    },
+    "/v1/memory/staging/approve-safe-batch": { "post": { "summary": "Approve ONLY zero-risk, unlocked, non-drifted Staging Inbox items" } },
+    "/v1/memory/staging/{id}/decide": { "post": { "summary": "Approve, edit_and_approve, or reject a staging item" } },
+    "/v1/memory/sync-batches": { "get": { "summary": "List 30-day direct-merge sync batches eligible for rollback" } },
+    "/v1/memory/sync-batches/{batch_id}/rollback": { "post": { "summary": "Rollback a sync batch from preimage snapshot" } },
+    "/v1/memory/embeddings/rebuild": { "post": { "summary": "Phase 4 reserved (OFF by default per D-MEM-3)" } },
+    "/v1/memory/distill/jobs": { "get": { "summary": "List Phase 4 distill_jobs queue" } },
+    "/v1/memory/distill/trigger": { "post": { "summary": "Phase 4 reserved (OFF by default per D-MEM-3)" } },
+    "/v1/memory/lint": { "post": { "summary": "Run deterministic contradiction/duplicate/expiry lint" } },
+    "/v1/memory/phase4-hint": { "get": { "summary": "Check Model Hub for candidate embedding/4B-9B models (D-MEM-3)" } },
+    "/v1/sessions/sources": { "get": { "summary": "List 6 Opt-In session sources (all disabled by default)" } },
+    "/v1/sessions/sources/{tool_id}": { "patch": { "summary": "Toggle tool Opt-In or set OpenBot export paths (403 on openbot.db)" } },
+    "/v1/sessions/scan": { "post": { "summary": "Incrementally scan Opt-In enabled sources (credential blacklists enforced)" } },
+    "/v1/sessions/rebuild-cache": { "post": { "summary": "Rebuild sessions.sqlite cache in place without touching memory.sqlite or tool logs" } },
+    "/v1/sessions/search": { "get": { "summary": "Search authorized sessions (supports @tool mentions, FTS5 trigram + <3 char LIKE)" } },
+    "/v1/sessions/{id}": { "get": { "summary": "Fetch paginated redacted session transcript chunks" } },
+    "/v1/sessions/{id}/handoff": { "post": { "summary": "Generate deterministic <=1,500 token Context Handoff" } },
+    "/v1/sessions/{id}/promote-to-staging": { "post": { "summary": "Promote key decisions from session into Staging Inbox" } },
+    "/v1/memory/bridge/rule-targets": { "get": { "summary": "List CLAUDE.md/AGENTS.md/GEMINI.md managed block statuses" } },
+    "/v1/memory/bridge/rule-targets/preview": { "post": { "summary": "Generate read-only diff preview and confirm_token (supports legacy prismkit migration)" } },
+    "/v1/memory/bridge/rule-targets/apply": { "post": { "summary": "Backup (.bak.*) and atomically update managed rule block only" } },
+    "/v1/memory/bridge/mcp-config": { "get": { "summary": "List prism-ai mcp-memory registration status across tools" } },
+    "/v1/memory/bridge/mcp-config/install": { "post": { "summary": "Install/remove mcp-memory via Phase 2 atomic MCP pipeline (403 ERR_OPENBOT_READONLY on openbot)" } },
+    "/v1/memory/bridge/mcp-config/snippet": { "get": { "summary": "Return sanitized JSON/TOML snippets for mcp-memory --stdio" } },
+    "/v1/memory/bridge/wiki/status": { "get": { "summary": "Phase 4 LLM Wiki detection and protected directory rules" } },
+    "/v1/memory/bridge/wiki/index": { "post": { "summary": "Phase 4 read-only low-token Wiki index" } },
+    "/v1/memory/bridge/wiki/append-inbox": { "post": { "summary": "Phase 4 guarded Wiki append (403 ERR_WIKI_PROTECTED on 00-Raw/, Learning/, reviewed: true)" } },
+    "/v1/events": { "get": { "summary": "Server-Sent Events stream (<= 5 Hz download/hub/session/sync progress)" } },
+    "/v1/health": { "get": { "summary": "Alias of /v1/system/hello returning capabilities including sync" } },
+    "/v1/sync/status": { "get": { "summary": "Return LAN sync enabled flag, device identity prefix, zero_trust_always state (zero_trust_stealth|disabled), crypto_suite, strict_pairing=true, and DLP/held stats" } },
+    "/v1/sync/settings": { "patch": { "summary": "Update LAN sync master switch, device name, outbound_secret_mode (hold|redact), inbound_memory_mode (staging|auto_merge); rejects trusted_networks_only=true, strict_pairing=false, and non-zero_trust_always modes" } },
+    "/v1/sync/panic-lock": { "post": { "summary": "Emergency panic lock: disable sync, cancel pairing, kill all live streams, close port, unregister mDNS, record panic_locked audit" } },
+    "/v1/sync/nearby": { "get": { "summary": "Always returns empty list in Zero-Trust Always-On mode (mDNS broadcast and discovery permanently disabled)" } },
+    "/v1/sync/scan": { "post": { "summary": "No-op returning empty list in Zero-Trust Always-On mode (mDNS permanently disabled)" } },
+    "/v1/sync/sync-now": { "post": { "summary": "Trigger incremental encrypted sync with all online paired peers" } },
+    "/v1/sync/pairing/host": { "post": { "summary": "Open one-time Zero-Trust pairing host window (mandatory 6-digit PIN + 128-bit invite secret, zero mDNS broadcast, 120s TTL, 3-strike 120s cooldown)" } },
+    "/v1/sync/pairing/join": { "post": { "summary": "Initiate mandatory 128-bit SPAKE2 + RFC 9266 tls-exporter pairing (400 ERR_PUBLIC_IP_FORBIDDEN, 400 ERR_QR_SECRET_REQUIRED, 429 ERR_PAIRING_COOLDOWN)" } },
+    "/v1/sync/pairing/confirm": { "post": { "summary": "Submit mutual SAS confirmation (sas_confirmed: true) + initial preset (default memory_only); persists peer & PSK only after both sides agree (ignores trust_current_network)" } },
+    "/v1/sync/pairing/cancel": { "post": { "summary": "Cancel active pairing window and destroy temporary sessions" } },
+    "/v1/sync/networks": { "get": { "summary": "Always returns empty array in Zero-Trust Always-On mode (no network is ever trusted)" } },
+    "/v1/sync/networks/trust-current": { "post": { "summary": "Always returns 400 ERR_NETWORK_TRUST_DISABLED in Zero-Trust Always-On mode" } },
+    "/v1/sync/networks/{id}": { "delete": { "summary": "Legacy trusted network delete endpoint (trusted_networks table is always empty)" } },
+    "/v1/sync/peers": { "get": { "summary": "List paired peers with configured & 4x4 intersection effective directions and transfer stats" } },
+    "/v1/sync/peers/{id}": {
+      "patch": { "summary": "Update per-domain direction (bidirectional|send_only|receive_only|paused) and inbound_memory_mode" },
+      "delete": { "summary": "Revoke peer trust, drop pinning, record blacklist (ERR_PEER_REVOKED), send signed RevocationTombstone; preserves local history" }
+    },
+    "/v1/sync/peers/{id}/sync-now": { "post": { "summary": "Trigger immediate encrypted incremental sync with a paired peer" } },
+    "/v1/sync/peers/{id}/pause": { "post": { "summary": "Manually pause sync with a peer" } },
+    "/v1/sync/peers/{id}/resume": { "post": { "summary": "Resume sync with a peer" } },
+    "/v1/sync/audit": { "get": { "summary": "List 30-day zero-plaintext LAN sync, DLP redaction/block, policy denial, and revocation audit entries" } },
+    "/v1/sync/batches/{id}/rollback": { "post": { "summary": "Rollback a direct-merged sync batch within 30 days" } },
+    "/v1/sync/sanitized-items": { "get": { "summary": "List strict-mode held outbound items pending user decision" } },
+    "/v1/sync/sanitized-items/{id}/resolve": { "post": { "summary": "Resolve a held item (send_redacted or skip_forever)" } }
+  }
+}

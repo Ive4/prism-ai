@@ -1,0 +1,32 @@
+# Rust / Cargo build outputs
+/target/
+**/target/
+
+# Tauri generated schemas & frontend build artifacts (keep minimal placeholder index.html for fresh cargo check)
+apps/prism-ai-desktop/src-tauri/gen/schemas/
+apps/prism-ai-desktop/node_modules/
+apps/prism-ai-desktop/dist/*
+!apps/prism-ai-desktop/dist/index.html
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Runtime databases, logs, secrets, installers
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+*.msi
+*.exe
+*.dmg
+*.app

@@ -1,0 +1,22 @@
+[package]
+name = "prism-ai-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "prism-ai"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+prism-ai-core = { path = "../prism-ai-core" }
+prism-ai-daemon = { path = "../prism-ai-daemon" }
+prism-ai-mcp = { path = "../prism-ai-mcp" }
+prism-ai-memory = { path = "../prism-ai-memory" }
+prism-ai-sync = { path = "../prism-ai-sync" }
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

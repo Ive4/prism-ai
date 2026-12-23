@@ -1,0 +1,41 @@
+[package]
+name = "prism-ai-sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+argon2.workspace = true
+async-trait.workspace = true
+blake3.workspace = true
+chacha20poly1305.workspace = true
+chrono.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+hkdf.workspace = true
+mdns-sd.workspace = true
+netdev.workspace = true
+pakery-spake2.workspace = true
+pakery-crypto.workspace = true
+pakery-core = "0.6.2"
+rand_core_10 = { package = "rand_core", version = "0.10" }
+postcard.workspace = true
+prism-ai-core = { path = "../prism-ai-core" }
+rand.workspace = true
+rcgen.workspace = true
+rusqlite.workspace = true
+rustls.workspace = true
+rustls-pki-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+uuid.workspace = true
+x509-parser.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+prism-ai-memory = { path = "../prism-ai-memory" }
+tempfile.workspace = true
