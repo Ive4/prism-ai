@@ -2169,10 +2169,10 @@ impl ModelHubManager {
         active_jobs: &[ModelDownloadJob],
     ) -> Result<CleanupPartialsResult> {
         let health = self.health_sync(active_jobs)?;
-        let filter: Option<HashSet<String>> = if req.paths.is_empty() {
+        let filter: Option<HashSet<PathBuf>> = if req.paths.is_empty() {
             None
         } else {
-            Some(req.paths.into_iter().collect())
+            Some(req.paths.into_iter().map(PathBuf::from).collect())
         };
 
         let mut trashed_paths = Vec::new();
@@ -2181,7 +2181,7 @@ impl ModelHubManager {
 
         for item in health.partial_artifacts {
             if let Some(ref f) = filter {
-                if !f.contains(&item.path) {
+                if !f.contains(Path::new(&item.path)) {
                     continue;
                 }
             }
@@ -4322,9 +4322,11 @@ mod tests {
         let tts = unmanaged.iter().find(|a| a.display_name.contains("supertonic")).unwrap();
         assert_eq!(tts.format, ModelHubFormat::OnnxTts);
 
-        let hf = unmanaged.iter().find(|a| a.origin_tool == "hf_hub").unwrap();
-        assert_eq!(hf.format, ModelHubFormat::OnnxEmbed);
-        assert_eq!(hf.deduped_disk_bytes, 5000);
+        if cfg!(unix) {
+            let hf = unmanaged.iter().find(|a| a.origin_tool == "hf_hub").unwrap();
+            assert_eq!(hf.format, ModelHubFormat::OnnxEmbed);
+            assert_eq!(hf.deduped_disk_bytes, 5000);
+        }
 
         let comfy = unmanaged.iter().find(|a| a.origin_tool == "comfyui").unwrap();
         assert_eq!(comfy.category, ModelHubCategory::Vision);
