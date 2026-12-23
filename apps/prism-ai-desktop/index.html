@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PrismAI</title>
+    <script>
+      (() => {
+        try {
+          const pref = localStorage.getItem('prism.themePref') || 'system';
+          const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const theme = pref === 'dark' || (pref === 'system' && sysDark) ? 'dark' : 'light';
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.style.backgroundColor = theme === 'dark' ? '#1C1C1C' : '#F9F9F9';
+        } catch {
+          document.documentElement.dataset.theme = 'light';
+          document.documentElement.style.backgroundColor = '#F9F9F9';
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

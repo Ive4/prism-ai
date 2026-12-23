@@ -6,7 +6,8 @@
 apps/prism-ai-desktop/src-tauri/gen/schemas/
 apps/prism-ai-desktop/node_modules/
 apps/prism-ai-desktop/dist/*
-!apps/prism-ai-desktop/dist/index.html
+!apps/prism-ai-desktop/dist/.gitkeep
+apps/prism-ai-desktop/release-out/
 
 # OS & editor junk
 .DS_Store
@@ -26,6 +27,7 @@ Thumbs.db
 *.pfx
 .env
 .env.*
+!.env.example
 *.msi
 *.exe
 *.dmg
