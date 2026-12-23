@@ -384,7 +384,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span className="settings-row-title">数据目录（SQLite 与备份）</span>
                   <span className="settings-row-desc mono">{desktopInfo?.data_dir ?? '—'}</span>
                 </div>
-                <button type="button" className="btn btn-sm" disabled={!desktopInfo?.data_dir} onClick={() => void handleOpenPath(desktopInfo!.data_dir)}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!isTauriRuntime() || !desktopInfo?.data_dir}
+                  title={!isTauriRuntime() ? '仅桌面端可用' : undefined}
+                  onClick={() => void handleOpenPath(desktopInfo!.data_dir)}
+                >
                   打开目录
                 </button>
               </div>
@@ -393,7 +399,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span className="settings-row-title">配置目录（config.toml / mcp-registry.json）</span>
                   <span className="settings-row-desc mono">{desktopInfo?.config_dir ?? '—'}</span>
                 </div>
-                <button type="button" className="btn btn-sm" disabled={!desktopInfo?.config_dir} onClick={() => void handleOpenPath(desktopInfo!.config_dir)}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!isTauriRuntime() || !desktopInfo?.config_dir}
+                  title={!isTauriRuntime() ? '仅桌面端可用' : undefined}
+                  onClick={() => void handleOpenPath(desktopInfo!.config_dir)}
+                >
                   打开目录
                 </button>
               </div>
@@ -402,7 +414,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <span className="settings-row-title">Skill 中央仓库（SSOT）</span>
                   <span className="settings-row-desc mono">{centralDir || '—'}</span>
                 </div>
-                <button type="button" className="btn btn-sm" disabled={!centralDir} onClick={() => void handleOpenPath(centralDir)}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={!isTauriRuntime() || !centralDir}
+                  title={!isTauriRuntime() ? '仅桌面端可用' : undefined}
+                  onClick={() => void handleOpenPath(centralDir)}
+                >
                   打开目录
                 </button>
               </div>

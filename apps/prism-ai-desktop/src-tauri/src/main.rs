@@ -6,10 +6,11 @@ use axum::{
     http::{header, Method, Request},
     Router,
 };
-use prism_ai_core::PROTOCOL_VERSION;
+use prism_ai_core::{write_owner_only_file, PROTOCOL_VERSION};
 use prism_ai_daemon::{init_app_state, routes::build_router, ServeOptions};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::fs;
 use std::path::Path;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -234,10 +235,33 @@ fn get_desktop_info(desktop: State<'_, DesktopState>) -> DesktopInfo {
     }
 }
 
+const DESKTOP_SETTINGS_FILE: &str = "desktop-settings.json";
+
+fn load_close_to_tray(config_dir: &Path) -> bool {
+    let path = config_dir.join(DESKTOP_SETTINGS_FILE);
+    let Ok(raw) = fs::read_to_string(path) else {
+        return true;
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&raw) else {
+        return true;
+    };
+    val.get("close_to_tray")
+        .and_then(Value::as_bool)
+        .unwrap_or(true)
+}
+
+fn save_close_to_tray(config_dir: &Path, enabled: bool) -> Result<(), String> {
+    let path = config_dir.join(DESKTOP_SETTINGS_FILE);
+    let payload = json!({ "close_to_tray": enabled });
+    write_owner_only_file(&path, payload.to_string().as_bytes())
+        .map_err(|e| format!("Failed to persist desktop settings: {e}"))
+}
+
 #[tauri::command]
-fn set_close_to_tray(desktop: State<'_, DesktopState>, enabled: bool) -> bool {
+fn set_close_to_tray(desktop: State<'_, DesktopState>, enabled: bool) -> Result<bool, String> {
+    save_close_to_tray(Path::new(&desktop.config_dir), enabled)?;
     desktop.close_to_tray.store(enabled, Ordering::Relaxed);
-    enabled
+    Ok(enabled)
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -267,7 +291,7 @@ fn main() {
     let config_dir = init.paths.config_dir.to_string_lossy().into_owned();
     let router = build_router(init.state);
 
-    let close_to_tray = Arc::new(AtomicBool::new(true));
+    let close_to_tray = Arc::new(AtomicBool::new(load_close_to_tray(&init.paths.config_dir)));
     let quitting = Arc::new(AtomicBool::new(false));
 
     let desktop_state = DesktopState {

@@ -480,7 +480,7 @@ export const SkillsView: React.FC<SkillsViewProps> = ({
                 type="search"
                 className="input"
                 data-prism-search="true"
-                placeholder={tab === 'discover' ? '搜索 skills.sh…' : '搜索 Skill 名称、标识或标签…'}
+                placeholder={tab === 'discover' ? '搜索 skills.sh…' : '搜索 Skill 名称或标签…'}
                 value={tab === 'discover' ? discoverQuery : search}
                 onChange={(e) => {
                   if (tab === 'discover') setDiscoverQuery(e.target.value);

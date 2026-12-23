@@ -2077,3 +2077,27 @@ async fn redteam_08_zero_trust_strict_pairing_and_v1_v2_to_v3_migrations() {
     a.sync.shutdown().await;
     b.sync.shutdown().await;
 }
+
+#[tokio::test]
+async fn panic_lock_zero_peers_sets_explicit_status_flag_and_clears_on_enable() {
+    let a = make_node("PanicZero", 50).await;
+    assert!(!a.sync.status().await.unwrap().panic_locked);
+
+    let locked = a.sync.panic_lock().await.unwrap();
+    assert!(locked.panic_locked);
+    assert!(!locked.enabled);
+    assert!(a.sync.status().await.unwrap().panic_locked);
+
+    let resumed = a
+        .sync
+        .patch_settings(SyncSettingsPatch {
+            enabled: Some(true),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert!(!resumed.panic_locked);
+    assert!(resumed.enabled);
+
+    a.sync.shutdown().await;
+}

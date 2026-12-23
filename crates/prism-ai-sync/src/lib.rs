@@ -121,6 +121,8 @@ pub struct SyncStatusResponse {
     pub recent_sanitized_count: usize,
     pub pending_held_count: usize,
     pub key_store_backend: String,
+    #[serde(default)]
+    pub panic_locked: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -235,6 +237,7 @@ pub struct SyncManager {
     monitor_task: Arc<Mutex<Option<JoinHandle<()>>>>,
     monitor_shutdown: Arc<Mutex<Option<watch::Sender<bool>>>>,
     last_net_state: Arc<Mutex<(Option<String>, bool, &'static str)>>,
+    panic_locked: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl SyncManager {
@@ -288,6 +291,7 @@ impl SyncManager {
             monitor_task: Arc::new(Mutex::new(None)),
             monitor_shutdown: Arc::new(Mutex::new(None)),
             last_net_state: Arc::new(Mutex::new((None, false, "disabled"))),
+            panic_locked: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         })
     }
 
@@ -464,6 +468,8 @@ impl SyncManager {
         let mut s = self.store.get_settings()?;
         s.enabled = false;
         self.store.save_settings(&s)?;
+        self.panic_locked
+            .store(true, std::sync::atomic::Ordering::SeqCst);
         self.pairing.cancel_all();
         self.engine.cancel_all_sessions();
         self.stop_listener().await;
@@ -517,6 +523,9 @@ impl SyncManager {
             recent_sanitized_count: self.store.count_recent_sanitized(),
             pending_held_count: self.store.count_pending_held(),
             key_store_backend: self.secret_backend.to_string(),
+            panic_locked: self
+                .panic_locked
+                .load(std::sync::atomic::Ordering::SeqCst),
         })
     }
 
@@ -524,6 +533,10 @@ impl SyncManager {
         let mut s = self.store.get_settings()?;
         if let Some(en) = patch.enabled {
             s.enabled = en;
+            if en {
+                self.panic_locked
+                    .store(false, std::sync::atomic::Ordering::SeqCst);
+            }
         }
         if let Some(name) = patch.device_name {
             let trimmed = name.trim();

@@ -681,6 +681,7 @@ export interface SyncStatusResponse {
   recent_sanitized_count: number;
   pending_held_count: number;
   key_store_backend: string;
+  panic_locked?: boolean;
 }
 
 export interface EffectiveDirectionInfo {

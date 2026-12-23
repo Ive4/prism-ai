@@ -25,7 +25,7 @@ export const SidebarStatusPod: React.FC<{
     Boolean(syncStatus?.enabled) &&
     Boolean(syncStatus?.trusted_networks_only) &&
     !syncStatus?.current_network_trusted;
-  const isPanicLocked = syncStatus?.state === 'disabled' && (syncStatus?.total_peers_count ?? 0) > 0 && !syncStatus?.enabled;
+  const isPanicLocked = Boolean(syncStatus?.panic_locked);
 
   // Strict single-LED priority: danger > warn > info (blue) > ok (green) > muted
   let lampClass = 'status-lamp';
@@ -40,8 +40,8 @@ export const SidebarStatusPod: React.FC<{
     mainAction = onOpenLogs;
   } else if (isPanicLocked) {
     lampClass = 'status-lamp warn';
-    title = '同步已冻结或暂停';
-    subtitle = '点击查看局域网同步';
+    title = '同步已冻结';
+    subtitle = '紧急冻结生效 · 点击查看同步';
     mainAction = () => onJump('sync', 'peers');
   } else if (untrustedPaused) {
     lampClass = 'status-lamp warn';

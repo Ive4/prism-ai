@@ -276,8 +276,14 @@ export const MemoryView: React.FC<MemoryViewProps> = ({
     setMergeWhy('合并双机并发修改版本');
   };
 
-  const budgetPct = coreData ? Math.min(100, (coreData.used_bytes / Math.max(1, coreData.budget_bytes)) * 100) : 0;
-  const budgetTone = budgetPct > 100 || coreData?.status === 'exceeded' ? 'danger' : budgetPct > 75 ? 'warn' : '';
+  const rawBudgetPct = coreData ? (coreData.used_bytes / Math.max(1, coreData.budget_bytes)) * 100 : 0;
+  const budgetPct = Math.min(100, rawBudgetPct);
+  const budgetTone =
+    (coreData ? coreData.used_bytes > coreData.budget_bytes : false) || coreData?.status === 'exceeded'
+      ? 'danger'
+      : rawBudgetPct > 75
+        ? 'warn'
+        : '';
 
   const coreEditBytes = utf8ByteLength(coreEditContent);
 

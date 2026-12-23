@@ -531,15 +531,151 @@ export const McpView: React.FC<McpViewProps> = ({ refreshSignal, onToast, onOpen
                 </>
               )}
             </>
+          ) : tab === 'attention' ? (
+            (() => {
+              const warnings = discovered?.config_warnings ?? [];
+              const plaintextItems = (discovered?.servers ?? []).filter(
+                (d) => d.plaintext_secret_keys.length > 0,
+              );
+              const failedServers = filteredServers;
+              if (warnings.length === 0 && plaintextItems.length === 0 && failedServers.length === 0) {
+                return (
+                  <EmptyState
+                    icon={<IconPlug size={22} />}
+                    title="当前无待关注项"
+                    description="已纳管 MCP 探活正常，跨工具配置无告警且未发现待迁移明文密钥。"
+                    action={
+                      <button type="button" className="btn" onClick={() => setTab('discovered')}>
+                        查看跨工具发现
+                      </button>
+                    }
+                  />
+                );
+              }
+              return (
+                <>
+                  {warnings.length > 0 ? (
+                    <>
+                      <div className="section-bar">
+                        <span>配置告警（{warnings.length}）</span>
+                      </div>
+                      {warnings.map((w, idx) => (
+                        <div className="list-row" key={`warn-${w.agent_id}-${idx}`}>
+                          <div className="row-title-line">
+                            <span className="badge danger">只读保护</span>
+                            <strong>{w.agent_id}</strong>
+                            <span className="row-desc">{w.message}</span>
+                          </div>
+                          <span className="row-path">{w.path}</span>
+                        </div>
+                      ))}
+                    </>
+                  ) : null}
+                  {plaintextItems.length > 0 ? (
+                    <>
+                      <div className="section-bar">
+                        <span>待迁移明文密钥（{plaintextItems.length}）</span>
+                        <span className="hint-muted">仅展示键名，迁移后原文件替换为引用占位符</span>
+                      </div>
+                      {plaintextItems.map((d) => (
+                        <div className="list-row" key={`pt-${d.source_agent}|${d.name}`}>
+                          <div className="row-head">
+                            <div className="row-main">
+                              <div className="row-title-line">
+                                <span className="row-title">{d.name}</span>
+                                <span className="badge info">{d.source_label}</span>
+                                {d.readonly_source ? (
+                                  <span className="badge">
+                                    <IconLock size={11} />
+                                    OpenBot 只读
+                                  </span>
+                                ) : null}
+                                <span className="badge warn">
+                                  <IconWarn size={11} />
+                                  明文待迁移：{d.plaintext_secret_keys.join(', ')}
+                                </span>
+                              </div>
+                              <span className="row-path">
+                                {d.transport === 'stdio' ? `${d.command ?? ''} ${d.args.join(' ')}`.trim() : d.url ?? '—'}
+                              </span>
+                            </div>
+                            <div className="row-actions">
+                              {!d.readonly_source ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm"
+                                  disabled={busy}
+                                  onClick={async () => {
+                                    setBusy(true);
+                                    try {
+                                      const res = await api.mcp.migratePlaintext(d.source_agent, d.name);
+                                      await loadAll();
+                                      onToast(`已迁密 ${res.migrated_keys.length} 个键至 ${formatSecretBackend(secretBackend)}`, 'ok');
+                                    } catch (e) {
+                                      onToast(e instanceof Error ? e.message : '迁密失败', 'danger');
+                                    } finally {
+                                      setBusy(false);
+                                    }
+                                  }}
+                                >
+                                  迁入凭据管理器
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  ) : null}
+                  {failedServers.length > 0 ? (
+                    <>
+                      <div className="section-bar">
+                        <span>探活失败服务（{failedServers.length}）</span>
+                      </div>
+                      {failedServers.map((srv) => (
+                        <div key={`fail-${srv.id}`} className={`list-row${drawerId === srv.id ? ' selected' : ''}`}>
+                          <div className="row-head">
+                            <div className="row-main">
+                              <div className="row-title-line">
+                                <span className="health-dot danger" aria-hidden="true" />
+                                <button
+                                  type="button"
+                                  className="row-title"
+                                  onClick={() => {
+                                    setDrawerId(srv.id);
+                                    setDrawerTab('config');
+                                  }}
+                                >
+                                  {srv.name}
+                                </button>
+                                <span className="badge mono">{srv.transport}</span>
+                                <span className="badge danger">探活失败</span>
+                              </div>
+                              {srv.last_probe?.error ? <span className="hint-danger">{srv.last_probe.error}</span> : null}
+                            </div>
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="btn btn-sm"
+                                disabled={!srv.enabled || probingId === srv.id || busy}
+                                onClick={() => void handleProbe(srv.id)}
+                              >
+                                {probingId === srv.id ? '探活中…' : '重试探活'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </>
+                  ) : null}
+                </>
+              );
+            })()
           ) : filteredServers.length === 0 ? (
             <EmptyState
               icon={<IconPlug size={22} />}
-              title={tab === 'attention' ? '当前无探活失败项' : '统一注册表暂无匹配 MCP 服务'}
-              description={
-                tab === 'attention'
-                  ? '可前往「跨工具发现」确认是否存在明文待迁移键名或配置告警。'
-                  : '你可以新建服务，或点击「跨工具发现」导入已有工具配置。'
-              }
+              title="统一注册表暂无匹配 MCP 服务"
+              description="你可以新建服务，或点击「跨工具发现」导入已有工具配置。"
               action={
                 <button type="button" className="btn" onClick={() => setTab('discovered')}>
                   查看跨工具发现

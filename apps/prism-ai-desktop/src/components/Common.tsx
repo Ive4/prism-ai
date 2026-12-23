@@ -243,8 +243,11 @@ export const InspectorDrawer: React.FC<{
 export const Toast: React.FC<{
   message: string | null;
   tone?: 'neutral' | 'ok' | 'danger';
-}> = ({ message, tone = 'neutral' }) => (
-  <div className={`toast${message ? ' open' : ''}${tone !== 'neutral' ? ` ${tone}` : ''}`} role="status" aria-live="polite">
-    {message}
-  </div>
-);
+}> = ({ message, tone = 'neutral' }) => {
+  if (!message) return null;
+  return (
+    <div className={`toast open${tone !== 'neutral' ? ` ${tone}` : ''}`} role="status" aria-live="polite">
+      {message}
+    </div>
+  );
+};
