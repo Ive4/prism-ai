@@ -2230,7 +2230,11 @@ impl ModelHubManager {
                 active_reason = Some(format!("模型 {oname} 正在内存运行中，请先卸载（keep_alive: 0）"));
             }
         }
-        if active_reason.is_none() && active_paths.contains(&asset.canonical_path) {
+        let asset_norm = asset.canonical_path.replace('\\', "/");
+        if active_reason.is_none()
+            && (active_paths.contains(&asset.canonical_path)
+                || active_paths.iter().any(|ap| ap.replace('\\', "/") == asset_norm))
+        {
             active_reason = Some("模型正在下载中，请先取消下载任务".to_string());
         }
 
@@ -3463,7 +3467,10 @@ fn scan_generic_tree(
         if fname.ends_with(".aria2") {
             let target_str = p.to_string_lossy();
             let main_path = Path::new(target_str.trim_end_matches(".aria2"));
-            if !main_path.exists() && !active_paths.contains(main_path.to_string_lossy().as_ref()) {
+            let main_norm = main_path.to_string_lossy().replace('\\', "/");
+            if !main_path.exists()
+                && !active_paths.iter().any(|ap| ap.replace('\\', "/") == main_norm)
+            {
                 push_partial_if_applicable(p, tool_id, "orphan_aria2", active_paths, false, partials);
             }
             continue;
@@ -3717,9 +3724,13 @@ fn push_partial_if_applicable(
     };
     let age_secs = file_age_secs(path);
     let p_str = path.to_string_lossy().into_owned();
+    let p_norm = p_str.replace('\\', "/");
     let is_active = parent_locked
         || active_paths.contains(&p_str)
-        || active_paths.iter().any(|ap| !ap.is_empty() && p_str.contains(ap));
+        || active_paths.iter().any(|ap| {
+            let ap_norm = ap.replace('\\', "/");
+            !ap_norm.is_empty() && (p_norm == ap_norm || p_norm.contains(&ap_norm))
+        });
     let quiet_blocked = age_secs < QUIET_WINDOW_SECS;
     let skip_reason = if is_active {
         Some("正在被活跃下载任务或文件锁占用".to_string())
