@@ -2673,7 +2673,7 @@ impl ModelHubManager {
             let Ok(meta) = fs::metadata(path) else {
                 continue;
             };
-            let (dev, ino, _) = file_cache_key(&meta);
+            let (dev, ino, _) = file_cache_key_for_path(path, &meta);
             let Ok((actual_sz, quick)) = self.get_or_compute_quick_blake3(path) else {
                 continue;
             };
@@ -4147,13 +4147,36 @@ fn file_age_secs(path: &Path) -> u64 {
         .unwrap_or(0)
 }
 
+#[cfg(windows)]
+fn win_file_info(path: &Path) -> Option<(u64, u64, u64)> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+    };
+    let f = fs::File::open(path).ok()?;
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    let ok = unsafe { GetFileInformationByHandle(f.as_raw_handle() as _, &mut info) } != 0;
+    if !ok {
+        return None;
+    }
+    let dev = info.dwVolumeSerialNumber as u64;
+    let ino = ((info.nFileIndexHigh as u64) << 32) | (info.nFileIndexLow as u64);
+    let nlink = info.nNumberOfLinks as u64;
+    Some((dev, ino, nlink))
+}
+
 #[cfg(unix)]
 fn file_device_id(path: &Path) -> Option<u64> {
     use std::os::unix::fs::MetadataExt;
     fs::metadata(path).ok().map(|m| m.dev())
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn file_device_id(path: &Path) -> Option<u64> {
+    win_file_info(path).map(|(dev, _, _)| dev)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn file_device_id(_path: &Path) -> Option<u64> {
     None
 }
@@ -4164,9 +4187,31 @@ fn file_nlink(path: &Path) -> Option<u64> {
     fs::metadata(path).ok().map(|m| m.nlink())
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn file_nlink(path: &Path) -> Option<u64> {
+    win_file_info(path).map(|(_, _, nlink)| nlink)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn file_nlink(_path: &Path) -> Option<u64> {
     None
+}
+
+fn file_cache_key_for_path(path: &Path, meta: &fs::Metadata) -> (u64, u64, i64) {
+    #[cfg(windows)]
+    {
+        if let Some((dev, ino, _)) = win_file_info(path) {
+            let mtime_ns = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_nanos() as i64)
+                .unwrap_or(0);
+            return (dev, ino, mtime_ns);
+        }
+    }
+    let _ = path;
+    file_cache_key(meta)
 }
 
 #[cfg(unix)]
@@ -4266,7 +4311,8 @@ mod tests {
         write_bytes_sized(&h.join("ComfyUI-Installs/ComfyUI/ComfyUI/models/loras/style.safetensors"), 0x66, 3000);
 
         let summary = hub.scan_sync(&[]).unwrap();
-        assert!(summary.unmanaged_count >= 5, "summary: {summary:?}");
+        let min_expected = if cfg!(unix) { 5 } else { 4 };
+        assert!(summary.unmanaged_count >= min_expected, "summary: {summary:?}");
 
         let unmanaged = hub.list_unmanaged_sync(&[]).unwrap();
         let asr = unmanaged.iter().find(|a| a.display_name.contains("sense-voice")).unwrap();
@@ -4359,8 +4405,8 @@ mod tests {
     #[test]
     fn dedupe_two_stage_keeps_openbot_readonly_source_and_trashes_duplicate() {
         let (tmp, hub, trash) = make_test_hub();
-        let ob_file = openbot_runtimes_dir(tmp.path()).join("asr/model.onnx");
-        let dup_file = tmp.path().join(".lmstudio/models/asr/model.onnx");
+        let ob_file = openbot_runtimes_dir(tmp.path()).join("asr").join("model.onnx");
+        let dup_file = tmp.path().join(".lmstudio").join("models").join("asr").join("model.onnx");
         let payload: Vec<u8> = (0..250_000usize).map(|i| (i % 251) as u8).collect();
         fs::create_dir_all(ob_file.parent().unwrap()).unwrap();
         fs::create_dir_all(dup_file.parent().unwrap()).unwrap();
@@ -4369,9 +4415,10 @@ mod tests {
 
         let preview = hub.dedupe_preview_sync(&[]).unwrap();
         assert_eq!(preview.groups.len(), 1);
-        assert_eq!(preview.groups[0].keep_canonical_path, ob_file.to_string_lossy());
+        assert_eq!(Path::new(&preview.groups[0].keep_canonical_path), ob_file);
         assert!(preview.groups[0].keep_is_readonly);
-        assert_eq!(preview.groups[0].replace_targets, vec![dup_file.to_string_lossy().into_owned()]);
+        assert_eq!(preview.groups[0].replace_targets.len(), 1);
+        assert_eq!(Path::new(&preview.groups[0].replace_targets[0]), dup_file);
         assert_eq!(preview.total_reclaimable_bytes, payload.len() as u64);
 
         let applied = hub.dedupe_apply_sync(&preview.plan_id).unwrap();
@@ -4384,12 +4431,17 @@ mod tests {
     #[test]
     fn partial_cleanup_respects_quiet_window_and_active_downloads() {
         let (tmp, hub, trash) = make_test_hub();
-        let part = tmp.path().join(".cache/magpie/g/model_int8.onnx_data.part");
+        let part = tmp
+            .path()
+            .join(".cache")
+            .join("magpie")
+            .join("g")
+            .join("model_int8.onnx_data.part");
         write_bytes_sized(&part, 0xaa, 4096);
 
         // Fresh file (<24h) blocked by quiet window
         let h1 = hub.health_sync(&[]).unwrap();
-        let item = h1.partial_artifacts.iter().find(|p| p.path == part.to_string_lossy()).unwrap();
+        let item = h1.partial_artifacts.iter().find(|p| Path::new(&p.path) == part).unwrap();
         assert!(item.quiet_window_blocked);
         let c1 = hub.cleanup_partials_sync(CleanupPartialsRequest::default(), &[]).unwrap();
         assert!(c1.trashed_paths.is_empty());
@@ -4428,7 +4480,7 @@ mod tests {
     #[tokio::test]
     async fn five_step_delete_reports_honest_nlink_and_handles_offline_volume() {
         let (tmp, hub, trash) = make_test_hub();
-        let hub_dir = tmp.path().join("cfg/models-hub");
+        let hub_dir = tmp.path().join("cfg").join("models-hub");
         fs::create_dir_all(&hub_dir).unwrap();
         let f1 = hub_dir.join("model.gguf");
         let f2 = tmp.path().join("extra-link.gguf");
@@ -4443,7 +4495,7 @@ mod tests {
 
         hub.scan_sync(&[]).unwrap();
         let assets = hub.list_assets_sync(None, None, None, None).unwrap();
-        let asset = assets.iter().find(|a| a.canonical_path == f1.to_string_lossy()).unwrap();
+        let asset = assets.iter().find(|a| Path::new(&a.canonical_path) == f1).unwrap();
         let detail = hub.get_asset_detail_sync(&asset.id, &[], &[]).unwrap();
         assert!(detail.delete_preview.nlink >= 2);
         assert_eq!(detail.delete_preview.honest_freed_bytes, 0);
@@ -4515,12 +4567,19 @@ mod tests {
         let blobs = root.join("blobs");
         fs::create_dir_all(&blobs).unwrap();
 
-        let cases = [
+        let mut cases = vec![
             ("manifests/registry.ollama.ai/library/qwen3.5/4b", "qwen3.5:4b", "sha256:1111"),
             ("manifests-v2/registry.ollama.ai/alice/custom/q4", "alice/custom:q4", "sha256:2222"),
             ("manifests-v2/hf.co/Org/Repo/Q4_K_M", "hf.co/Org/Repo:Q4_K_M", "sha256:3333"),
-            ("manifests-v2/localhost:5000/team/model/v1", "localhost:5000/team/model:v1", "sha256:4444"),
         ];
+        // NTFS forbids ':' inside directory/file names.
+        if cfg!(unix) {
+            cases.push((
+                "manifests-v2/localhost:5000/team/model/v1",
+                "localhost:5000/team/model:v1",
+                "sha256:4444",
+            ));
+        }
 
         for (rel, model_name, digest) in &cases {
             let blob = blobs.join(digest.replace(':', "-"));

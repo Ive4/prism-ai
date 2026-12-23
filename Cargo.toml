@@ -43,7 +43,7 @@ reflink-copy = "0.1"
 blake3 = "1"
 walkdir = "2"
 junction = "2"
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_System_Threading"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Threading"] }
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 anyhow = "1"

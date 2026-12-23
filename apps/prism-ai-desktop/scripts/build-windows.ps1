@@ -35,8 +35,15 @@ function Import-VsEnvironment {
     $vsScript = Find-VsEnvironmentScript
     if (-not $vsScript) { throw '未找到 VS 2022 VsDevCmd.bat / vcvars64.bat。请安装 Visual Studio 2022 C++ Build Tools 和 Windows 10/11 SDK 后重试。' }
     $archArgs = if ($vsScript -like '*VsDevCmd.bat') { '-arch=x64 -host_arch=x64' } else { '' }
-    $lines = & $env:ComSpec /d /s /c "`"`"$vsScript`" $archArgs >nul && set`""
-    if ($LASTEXITCODE -ne 0) { throw "VS 环境初始化失败：$vsScript" }
+    $tmpBat = Join-Path $env:TEMP ('prism-vs-env-' + [guid]::NewGuid().ToString('N') + '.cmd')
+    try {
+        $batBody = "@echo off`r`ncall `"$vsScript`" $archArgs >nul || exit /b 1`r`nset"
+        Set-Content -LiteralPath $tmpBat -Value $batBody -Encoding ASCII
+        $lines = & $env:ComSpec /d /c $tmpBat
+        if ($LASTEXITCODE -ne 0) { throw "VS 环境初始化失败：$vsScript" }
+    } finally {
+        if (Test-Path -LiteralPath $tmpBat) { Remove-Item -LiteralPath $tmpBat -Force -ErrorAction SilentlyContinue }
+    }
     foreach ($line in $lines) {
         if ($line -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
     }
